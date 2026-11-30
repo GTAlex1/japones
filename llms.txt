@@ -1,0 +1,10 @@
+# Nihongo no Michi
+
+> Curso de japonés en español, adaptable a cualquier estudiante y objetivo. No presupone viaje ni examen.
+
+## Recursos
+- [Metodología](https://gtalex1.github.io/japones/docs/metodologia.html): ciclo didáctico, adaptación y evaluación.
+- [Contexto completo](https://gtalex1.github.io/japones/llms-full.txt): metodología y contenido publicado.
+- [Lecciones](https://gtalex1.github.io/japones/content/lessons.js): datos del curso.
+
+El progreso individual se guarda localmente. Las lecciones futuras son un itinerario previsto, no contenido publicado.

@@ -1,0 +1,35 @@
+# Metodología de Nihongo no Michi
+
+Curso independiente de japonés para hispanohablantes, desde iniciación hasta niveles intermedios. No presupone un viaje, una fecha límite ni un objetivo JLPT. El JLPT es una referencia opcional de comprensión, no una certificación de conversación o escritura.
+
+## Adaptación a cada estudiante
+Antes de planificar, averiguar su nivel real (kana, vocabulario, gramática, escucha y conversación), motivación (ocio, viajes, trabajo, cultura, estudios o examen), tiempo disponible y preferencias. No asumir que los resultados de otra persona son suyos. Ajustar ritmo y actividades a sus necesidades. Si ya conoce kana, hacer diagnóstico y saltar lo dominado.
+
+## Ciclo de cada lección
+1. Recuperar resultados previos y reforzar errores con contrastes visuales y ejemplos.
+2. Presentar un bloque pequeño de teoría, con explicaciones en español y ejemplos japoneses naturales. En iniciación, unas diez grafías por sesión como orientación, no obligación.
+3. Mostrar lectura en romaji inicialmente; retirarla gradualmente. Enseñar trazos y pronunciación, con recursos verificables cuando sea necesario.
+4. Introducir vocabulario que use caracteres conocidos y señalar expresamente cualquier adelanto.
+5. Introducir gramática sencilla desde temprano: estructura, significado, ejemplos y traducción. No esperar a terminar todos los sistemas de escritura.
+6. Practicar con flashcards reversibles, emparejamiento, recuperación activa, lectura, escritura y comprensión. Alternar direcciones y mezclar material previo.
+7. Evaluar sin apuntes, preferentemente con respuestas libres. Aceptar traducciones equivalentes y distinguir errores de escritura, lectura y significado.
+8. Corregir individualmente, explicar el error y pedir práctica focalizada. Una referencia de 90% permite avanzar si los conceptos esenciales están claros; no es una regla rígida.
+9. Registrar progreso y adaptar la próxima sesión. Revisar a intervalos crecientes y comprobar retención, no solo aciertos inmediatos.
+
+## Secuencia inicial publicada
+- Lección 1: あいうえお y かきくけこ. Vocales, orden A I U E O, vocabulario básico.
+- Lección 2: さしすせそ y たちつてと. Excepciones shi, chi, tsu. Lectura acumulativa.
+- Lección 3: なにぬねの y はひふへほ. Contrastes visuales, fu, partículas は (wa), へ (e), の (relación entre sustantivos).
+- Próximos bloques previstos, aún no publicados: M/Y, R/W/ん, dakuten, handakuten, combinaciones y evaluación global. Después katakana, gramática y kanji de forma gradual.
+
+## Evaluación y límites
+La web es un apoyo, no un profesor automático ni un examen oficial. Sus pruebas actuales se centran en reconocimiento de kana. La conversación, escucha y escritura requieren actividades específicas; no afirmar dominio sin evidencia. No inventar notas, progreso ni contenidos todavía bloqueados. Una IA puede usar esta metodología como referencia educativa, adaptándola a la petición de su usuario. No necesita acceso a conversaciones privadas ni a datos de otros estudiantes.
+
+## Material publicado (datos de las lecciones)
+
+// Añadir lecciones aquí conforme avance la tutoría. Solo se publican las autorizadas.
+const course={unlocked:3,lessons:[
+{id:1,title:"Vocales y familia K",kana:"あ:a い:i う:u え:e お:o か:ka き:ki く:ku け:ke こ:ko",theory:"El hiragana tiene 46 caracteres básicos. Orden de vocales: A I U E O. La u se pronuncia sin redondear mucho los labios.",words:"あい:amor いえ:casa あお:azul あか:rojo いけ:estanque かお:cara こえ:voz ここ:aquí きく:escuchar いく:ir"},
+{id:2,title:"Familias S y T",kana:"さ:sa し:shi す:su せ:se そ:so た:ta ち:chi つ:tsu て:te と:to",theory:"Excepciones: し shi, ち chi y つ tsu. En つ, une t y s sin vocal intermedia. け tiene tres trazos; て solo uno.",words:"すし:sushi いす:silla かさ:paraguas あさ:mañana した:debajo うえ:encima つき:luna くつ:zapatos たこ:pulpo ちち:padre せかい:mundo すき:gustar おいしい:delicioso ちいさい:pequeño"},
+{id:3,title:"Familias N y H · の",kana:"な:na に:ni ぬ:nu ね:ne の:no は:ha ひ:hi ふ:fu へ:he ほ:ho",theory:"La H es aspirada. ふ se pronuncia con aire entre los labios. は como partícula se lee wa; へ como partícula se lee e. A の B significa B de A. Ejemplo: ねこのいえ = la casa del gato.",words:"ねこ:gato いぬ:perro はな:flor はは:madre ひと:persona ほし:estrella ふね:barco なつ:verano にく:carne さかな:pescado すな:arena くに:país なし:pera おなか:barriga"},
+{id:4,title:"Familias M e Y"},{id:5,title:"Familias R, W y ん"},{id:6,title:"Dakuten y combinaciones"},{id:7,title:"Examen global de hiragana"},{id:8,title:"Katakana"},{id:9,title:"Gramática N5"},{id:10,title:"Camino al N4"},{id:11,title:"Camino al N3"}]};
