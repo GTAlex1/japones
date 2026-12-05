@@ -4,6 +4,37 @@ function controls(){return '<div class="actions"><select id="kind" aria-label="C
 function bindControls(fn){$('#kind').onchange=e=>{kind=e.target.value;fn()};$('#reverse').onclick=()=>{reverse=!reverse;fn()}}
 function cards(){deck=shuffle(all(kind));idx=0;flipped=false;renderCard()}function renderCard(){const p=deck[idx];view.innerHTML='<h2>札 · Flashcards</h2>'+controls()+'<p class="muted">'+(idx+1)+' / '+deck.length+' · Pulsa para girar</p><button class="flash" id="flip">'+p[(flipped?1:0)^(reverse?1:0)]+'</button><div class="actions"><button id="miss">× Repasar</button><button class="primary" id="know">✓ Lo sé</button></div>';bindControls(cards);$('#flip').onclick=()=>{flipped=!flipped;renderCard()};for(const [id,ok] of [['miss',false],['know',true]])$('#'+id).onclick=()=>{state.known[p[0]]=ok;if(!ok)state.errors[p[0]]=(state.errors[p[0]]||0)+1;save();idx++;flipped=false;if(idx===deck.length){view.innerHTML='<div class="panel"><h2>¡Ronda completada!</h2><button id="again">Otra ronda</button></div>';$('#again').onclick=cards}else renderCard()}}
 function match(){startMatch(all(kind))}function startMatch(pool){const batch=shuffle(pool).slice(0,6),right=shuffle(batch);let selected=null,done=new Set(),attempts=0;view.innerHTML='<h2>練習 · Emparejar</h2>'+controls()+'<p>Arrastra o pulsa una tarjeta y luego su pareja.</p><div class="match"><div>'+batch.map((p,i)=>'<button data-left="'+i+'">'+p[reverse?1:0]+'</button>').join('')+'</div><div>'+right.map(p=>'<button data-right="'+batch.indexOf(p)+'">'+p[reverse?0:1]+'</button>').join('')+'</div></div><p id="feedback" role="status"></p><button id="again">Nueva ronda</button>';bindControls(match);$('#again').onclick=match;const left=i=>view.querySelector('[data-left="'+i+'"]');function select(i){if(done.has(i))return;selected=i;view.querySelectorAll('[data-left]').forEach(b=>b.classList.toggle('selected',+b.dataset.left===i))}function check(j){if(selected===null||done.has(j))return;attempts++;if(selected===j){done.add(j);left(j).disabled=true;left(j).className='done';const b=view.querySelector('[data-right="'+j+'"]');b.disabled=true;b.className='done';$('#feedback').textContent=done.size===batch.length?'¡Completado! '+attempts+' intentos.':'¡Correcto!';selected=null}else{state.errors[batch[selected][0]]=(state.errors[batch[selected][0]]||0)+1;save();$('#feedback').textContent='No coinciden. Inténtalo otra vez.'}}view.querySelectorAll('[data-left]').forEach(b=>{b.onclick=()=>select(+b.dataset.left);let start;b.onpointerdown=e=>{start=[e.clientX,e.clientY];select(+b.dataset.left);b.setPointerCapture(e.pointerId)};b.onpointerup=e=>{if(!start)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-right]');if(target)check(+target.dataset.right);start=null}});view.querySelectorAll('[data-right]').forEach(b=>b.onclick=()=>check(+b.dataset.right))}
-function exam(l){const qs=shuffle(available.filter(x=>x.id<=l.id).flatMap(x=>pairs(x.kana)));view.innerHTML='<h2>Examen · Día '+l.id+'</h2><form id="test">'+qs.map((p,i)=>'<div class="panel"><label for="q'+i+'">'+p[0]+'</label><input id="q'+i+'" required autocomplete="off" placeholder="Romaji"></div>').join('')+'<button class="primary">Corregir</button></form>';$('#test').onsubmit=e=>{e.preventDefault();let score=0,errors=[];qs.forEach((p,i)=>{const a=$('#q'+i).value.trim().toLowerCase();if(a===p[1])score++;else{errors.push(p[0]+' → '+p[1]);state.errors[p[0]]=(state.errors[p[0]]||0)+1}});state.results.push({day:l.id,score,total:qs.length});if(score/qs.length>=.9&&!state.completed.includes(l.id))state.completed.push(l.id);save();view.innerHTML='<div class="panel"><h2>'+score+'/'+qs.length+'</h2><p>'+errors.join(' · ')+'</p><p>Puedes compartir tu resultado con tu tutor para recibir orientación.</p><button id="back">Volver a la ruta</button></div>';$('#back').onclick=()=>go('route')}}
+function exam(l){
+  const qs=shuffle(available.filter(x=>x.id<=l.id).flatMap(x=>pairs(x.kana)));
+  view.innerHTML='<h2>Examen · Día '+l.id+'</h2><form id="test">'+qs.map((p,i)=>'<div class="panel"><label for="q'+i+'">'+p[0]+'</label><input id="q'+i+'" required autocomplete="off" placeholder="Romaji"></div>').join('')+'<button class="primary">Corregir</button></form>';
+  $('#test').onsubmit=e=>{
+    e.preventDefault();
+    let score=0;
+    const mistakes=[];
+    qs.forEach(([kana,correct],i)=>{
+      const answer=$('#q'+i).value.trim();
+      if(answer.toLowerCase()===correct)score++;
+      else{
+        mistakes.push({kana,answer,correct});
+        state.errors[kana]=(state.errors[kana]||0)+1;
+      }
+    });
+    state.results.push({day:l.id,score,total:qs.length});
+    if(score/qs.length>=.9&&!state.completed.includes(l.id))state.completed.push(l.id);
+    save();
+    view.innerHTML='<div class="panel"><h2>'+score+'/'+qs.length+'</h2>'+
+      (mistakes.length?'<h3>Para repasar</h3><ul id="exam-errors" class="exam-errors"></ul>':'<p>¡Todas correctas!</p>')+
+      '<p>Puedes compartir tu resultado con tu tutor para recibir orientación.</p><button id="back">Volver a la ruta</button></div>';
+    for(const {kana,answer,correct} of mistakes){
+      const item=document.createElement('li');
+      const character=document.createElement('b');
+      character.lang='ja';
+      character.textContent=kana;
+      item.append(character, ' · ', answer?'Pusiste «'+answer+'»':'Sin respuesta', ' · Era «'+correct+'»');
+      $('#exam-errors').append(item);
+    }
+    $('#back').onclick=()=>go('route');
+  };
+}
 function stats(){const n=all('kana').length;view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Exámenes en este dispositivo</h3>'+state.results.map(r=>'<p>Día '+r.day+' · '+r.score+'/'+r.total+'</p>').join('')+'</div><div class="panel"><h3>Para reforzar</h3>'+Object.entries(state.errors).sort((a,b)=>b[1]-a[1]).map(p=>'<p>'+p[0]+' · '+p[1]+' errores</p>').join('')+'</div>'}
 document.documentElement.classList.toggle('dark',localStorage.getItem('theme')==='dark');$('#theme').onclick=()=>{document.documentElement.classList.toggle('dark');localStorage.setItem('theme',document.documentElement.classList.contains('dark')?'dark':'light')};go('route');if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);

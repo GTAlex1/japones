@@ -221,3 +221,6 @@ nav button.active { color: var(--accent); font-weight: 750; background: var(--ti
   button { transition: background-color .18s, border-color .18s, transform .18s; }
   button:active:not(:disabled) { transform: scale(.98); }
 }
+
+.exam-errors{padding-inline-start:1.5rem;overflow-wrap:anywhere}
+.exam-errors li+li{margin-block-start:.45rem}
