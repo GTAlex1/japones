@@ -11,3 +11,7 @@ PWA de japonés en español para cualquier objetivo. Publicación: Settings → 
 - AGENTS.md: mantenimiento
 
 El progreso es local y cada estudiante comienza sin notas precargadas. El contenido se publica manualmente conforme avanza el curso; no existe conexión automática con ChatGPT. En GitHub Pages de proyecto, robots.txt bajo /japones/ no controla el rastreo del dominio raíz. El manifest y service worker permanecen en raíz para conservar alcance y compatibilidad.
+
+## Copia de progreso
+
+En **Progreso → Exportar progreso** puedes guardar un JSON con exámenes, errores, tarjetas y lecciones completadas. Lleva el archivo al otro dispositivo y elige **Progreso → Importar copia**. La app muestra qué contiene antes de pedir confirmación. Importar reemplaza el progreso local; exporta primero el del dispositivo de destino si quieres conservarlo. No se envían los datos a un servidor ni es necesaria una cuenta.

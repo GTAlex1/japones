@@ -36,5 +36,113 @@ function exam(l){
     $('#back').onclick=()=>go('route');
   };
 }
-function stats(){const n=all('kana').length;view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Exámenes en este dispositivo</h3>'+state.results.map(r=>'<p>Día '+r.day+' · '+r.score+'/'+r.total+'</p>').join('')+'</div><div class="panel"><h3>Para reforzar</h3>'+Object.entries(state.errors).sort((a,b)=>b[1]-a[1]).map(p=>'<p>'+p[0]+' · '+p[1]+' errores</p>').join('')+'</div>'}
+const BACKUP_FORMAT='nihongo-no-michi-progress';
+const BACKUP_LIMIT=1024*1024;
+const backupFields=['known','errors','results','completed'];
+const objectRecord=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
+const fields=(x,names)=>objectRecord(x)&&Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
+const numberBetween=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+// Accept Japanese labels even when a newer course published them on another device.
+const studyLabel=k=>k.length<=64&&/^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々・]+$/u.test(k);
+function validateBackup(data){
+  if(fields(data,['format','version','progress'])){
+    if(data.format!==BACKUP_FORMAT||data.version!==1)throw new Error('Versión de copia no compatible.');
+    data=data.progress;
+  }
+  if(!fields(data,backupFields)||!objectRecord(data.known)||!objectRecord(data.errors)||
+    !Array.isArray(data.results)||!Array.isArray(data.completed))throw new Error('La estructura de la copia no es válida.');
+  if(Object.keys(data.known).length>5000||Object.keys(data.errors).length>5000||
+    data.results.length>10000||data.completed.length>10000||!Object.entries(data.known).every(([k,v])=>studyLabel(k)&&typeof v==='boolean')||
+    !Object.entries(data.errors).every(([k,v])=>studyLabel(k)&&numberBetween(v,1,1e9))||
+    !data.results.every(r=>fields(r,['day','score','total'])&&numberBetween(r.day,1,10000)&&
+      numberBetween(r.total,1,10000)&&numberBetween(r.score,0,r.total))||
+    !data.completed.every(n=>numberBetween(n,1,10000))||new Set(data.completed).size!==data.completed.length)
+    throw new Error('La copia contiene datos de progreso no válidos.');
+  return data;
+}
+function bindProgressBackup(){
+  const input=$('#backup-file'), message=$('#backup-message'), preview=$('#backup-preview');
+  const summary=$('#backup-summary'), confirm=$('#backup-confirm'), cancel=$('#backup-cancel');
+  let selection=0, pending=null;
+  function reset(){
+    selection++;
+    pending=null;
+    input.value='';
+    preview.hidden=true;
+    summary.textContent='';
+  }
+  $('#backup-export').onclick=()=>{
+    try{
+      const data={format:BACKUP_FORMAT,version:1,progress:validateBackup(state)};
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+      if(blob.size>BACKUP_LIMIT)throw new Error('La copia supera el límite de 1 MB.');
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='nihongo-progreso-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      message.textContent='Copia descargada. Puedes llevar el archivo a otro dispositivo.';
+    }catch(error){message.textContent='No se pudo exportar la copia. '+error.message}
+  };
+  input.onchange=async()=>{
+    const file=input.files[0];
+    reset();
+    message.textContent='';
+    if(!file)return;
+    const job=selection;
+    try{
+      if(file.size>BACKUP_LIMIT)throw new Error('La copia supera el límite de 1 MB.');
+      const before=localStorage.getItem(key);
+      let data;
+      try{data=JSON.parse(await file.text())}catch{throw new Error('Elige un archivo JSON válido.')}
+      if(job!==selection||!input.isConnected)return;
+      const progress=validateBackup(data);
+      pending={progress,before};
+      summary.textContent='Exámenes: '+progress.results.length+' · Elementos con errores: '+
+        Object.keys(progress.errors).length+' · Tarjetas registradas: '+Object.keys(progress.known).length+
+        ' · Lecciones completadas: '+progress.completed.length;
+      preview.hidden=false;
+      cancel.focus();
+    }catch(error){
+      if(job===selection&&input.isConnected)message.textContent='No se importó nada. '+error.message;
+    }
+  };
+  cancel.onclick=()=>{
+    reset();
+    message.textContent='Importación cancelada. Tu progreso no ha cambiado.';
+    input.focus();
+  };
+  confirm.onclick=()=>{
+    if(!pending)return;
+    try{
+      if(localStorage.getItem(key)!==pending.before)throw new Error('El progreso cambió en otra pestaña. Vuelve a elegir la copia para revisarla.');
+      localStorage.setItem(key,JSON.stringify(pending.progress));
+      state=pending.progress;
+    }catch(error){
+      reset();
+      message.textContent='No se importó nada. '+error.message;
+      input.focus();
+      return;
+    }
+    stats();
+    $('#backup-message').textContent='Copia importada. Tu progreso ya aparece en este dispositivo.';
+    $('#backup-export').focus();
+  };
+}
+function stats(){
+  const n=all('kana').length;
+  view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Copia de progreso</h3><p>Guarda tus exámenes, errores y tarjetas en un archivo para llevarlo a otro dispositivo. Funciona sin cuenta ni conexión.</p><div class="actions"><button id="backup-export" type="button">Exportar progreso</button><label class="backup-picker"><span>Importar copia</span><input id="backup-file" type="file" accept=".json,application/json"></label></div><p id="backup-message" class="muted"></p><div id="backup-preview" hidden><p id="backup-summary"></p><p><strong>La copia reemplazará el progreso de este dispositivo.</strong> Exporta el actual antes si quieres conservarlo.</p><div class="actions"><button id="backup-cancel" type="button">Cancelar</button><button id="backup-confirm" type="button">Reemplazar progreso</button></div></div></div><div class="panel"><h3>Exámenes en este dispositivo</h3><div id="progress-results"></div></div><div class="panel"><h3>Para reforzar</h3><div id="progress-errors"></div></div>';
+  function line(target,text){
+    const row=document.createElement('p');
+    row.textContent=text;
+    target.append(row);
+  }
+  for(const r of state.results)line($('#progress-results'),'Día '+r.day+' · '+r.score+'/'+r.total);
+  for(const [label,count] of Object.entries(state.errors).sort((a,b)=>b[1]-a[1]))line($('#progress-errors'),label+' · '+count+' errores');
+  bindProgressBackup();
+}
+
 document.documentElement.classList.toggle('dark',localStorage.getItem('theme')==='dark');$('#theme').onclick=()=>{document.documentElement.classList.toggle('dark');localStorage.setItem('theme',document.documentElement.classList.contains('dark')?'dark':'light')};go('route');if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn);

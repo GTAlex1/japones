@@ -224,3 +224,9 @@ nav button.active { color: var(--accent); font-weight: 750; background: var(--ti
 
 .exam-errors{padding-inline-start:1.5rem;overflow-wrap:anywhere}
 .exam-errors li+li{margin-block-start:.45rem}
+
+.backup-picker{position:relative;display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--paper);padding:12px;cursor:pointer;text-align:center}
+.backup-picker:focus-within{outline:3px solid var(--red);outline-offset:2px}
+#backup-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#backup-message:empty{display:none}
+#backup-preview{margin-block-start:1rem;padding-block-start:.5rem;border-block-start:1px solid var(--line)}
