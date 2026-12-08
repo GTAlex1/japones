@@ -1,8 +1,116 @@
-const $=s=>document.querySelector(s), view=$('#view');const key='nihongo-progress-v1';let state;try{state=JSON.parse(localStorage.getItem(key))||{}}catch{state={}}state.known??={};state.errors??={};state.results??=[];state.completed??=[];const save=()=>localStorage.setItem(key,JSON.stringify(state));const pairs=s=>s.split(' ').map(x=>x.split(':'));const available=course.lessons.filter(l=>l.id<=course.unlocked);const all=kind=>available.flatMap(l=>pairs(l[kind]||'').filter(p=>p.length===2));const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};let tab='route',kind='kana',reverse=false,deck=[],idx=0,flipped=false;function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));({route,cards,match,stats}[t])();window.scrollTo(0,0)}document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));function route(){view.innerHTML='<h2>学習 · Tu ruta</h2><p class="muted">N5 → N4 → N3 · Las lecciones se publican conforme avanza la tutoría.</p>'+course.lessons.map(l=>'<button class="lesson" '+(l.id>course.unlocked?'disabled':'')+' data-id="'+l.id+'"><span class="number">'+String(l.id).padStart(2,'0')+'</span><span><b>'+l.title+'</b><br><small>'+(l.id>course.unlocked?'Bloqueado':state.completed.includes(l.id)?'Estudiado · repasar':'Disponible')+'</small></span></button>').join('');view.querySelectorAll('button:not(:disabled)').forEach(b=>b.onclick=()=>lesson(+b.dataset.id))}
-function lesson(id){const l=available.find(x=>x.id===id);if(!l)return;view.innerHTML='<button id="back">← Ruta</button><h2>'+l.title+'</h2><div class="panel"><h3>Teoría</h3><p>'+l.theory+'</p><div class="grid">'+pairs(l.kana).map(p=>'<div class="tile"><b>'+p[0]+'</b>'+p[1]+'</div>').join('')+'</div></div><div class="panel"><h3>Vocabulario</h3>'+pairs(l.words).map(p=>'<div class="word"><b>'+p[0]+'</b><span>'+p[1]+'</span></div>').join('')+'</div><div class="actions"><button id="study">Tarjetas</button><button id="practice">Emparejar</button><button class="primary" id="exam">Examen</button></div>';$('#back').onclick=route;$('#study').onclick=()=>{kind='kana';deck=shuffle(pairs(l.kana));idx=0;flipped=false;tab='cards';renderCard()};$('#practice').onclick=()=>{tab='match';startMatch(pairs(l.kana))};$('#exam').onclick=()=>exam(l)}
+const $=s=>document.querySelector(s), view=$('#view');const key='nihongo-progress-v1';let state;try{state=JSON.parse(localStorage.getItem(key))||{}}catch{state={}}state.known??={};state.errors??={};state.results??=[];state.completed??=[];const save=()=>localStorage.setItem(key,JSON.stringify(state));const pairs=s=>s.split(' ').map(x=>x.split(':'));const available=course.lessons.filter(l=>l.id<=course.unlocked);const all=kind=>available.flatMap(l=>pairs(l[kind]||'').filter(p=>p.length===2));const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};let tab='route',kind='kana',reverse=false;function selectTab(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));}function go(t){selectTab(t);({route,cards,match,stats}[t])();window.scrollTo(0,0)}document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));function route(){view.innerHTML='<h2>学習 · Tu ruta</h2><p class="muted">N5 → N4 → N3 · Las lecciones se publican conforme avanza la tutoría.</p>'+course.lessons.map(l=>'<button class="lesson" '+(l.id>course.unlocked?'disabled':'')+' data-id="'+l.id+'"><span class="number">'+String(l.id).padStart(2,'0')+'</span><span><b>'+l.title+'</b><br><small>'+(l.id>course.unlocked?'Bloqueado':state.completed.includes(l.id)?'Estudiado · repasar':'Disponible')+'</small></span></button>').join('');view.querySelectorAll('button:not(:disabled)').forEach(b=>b.onclick=()=>lesson(+b.dataset.id))}
+function lesson(id){const l=available.find(x=>x.id===id);if(!l)return;view.innerHTML='<button id="back">← Ruta</button><h2>'+l.title+'</h2><div class="panel"><h3>Teoría</h3><p>'+l.theory+'</p><div class="grid">'+pairs(l.kana).map(p=>'<div class="tile"><b>'+p[0]+'</b>'+p[1]+'</div>').join('')+'</div></div><div class="panel"><h3>Vocabulario</h3>'+pairs(l.words).map(p=>'<div class="word"><b>'+p[0]+'</b><span>'+p[1]+'</span></div>').join('')+'</div><div class="actions"><button id="study">Tarjetas</button><button id="practice">Emparejar</button><button class="primary" id="exam">Examen</button></div>';$('#back').onclick=route;$('#study').onclick=()=>lessonCards(l.id);$('#practice').onclick=()=>{tab='match';startMatch(pairs(l.kana))};$('#exam').onclick=()=>exam(l)}
 function controls(){return '<div class="actions"><select id="kind" aria-label="Contenido"><option value="kana" '+(kind==='kana'?'selected':'')+'>Hiragana</option><option value="words" '+(kind==='words'?'selected':'')+'>Vocabulario</option></select><button id="reverse">'+(reverse?'Respuesta → japonés':'Japonés → respuesta')+'</button></div>'}
 function bindControls(fn){$('#kind').onchange=e=>{kind=e.target.value;fn()};$('#reverse').onclick=()=>{reverse=!reverse;fn()}}
-function cards(){deck=shuffle(all(kind));idx=0;flipped=false;renderCard()}function renderCard(){const p=deck[idx];view.innerHTML='<h2>札 · Flashcards</h2>'+controls()+'<p class="muted">'+(idx+1)+' / '+deck.length+' · Pulsa para girar</p><button class="flash" id="flip">'+p[(flipped?1:0)^(reverse?1:0)]+'</button><div class="actions"><button id="miss">× Repasar</button><button class="primary" id="know">✓ Lo sé</button></div>';bindControls(cards);$('#flip').onclick=()=>{flipped=!flipped;renderCard()};for(const [id,ok] of [['miss',false],['know',true]])$('#'+id).onclick=()=>{state.known[p[0]]=ok;if(!ok)state.errors[p[0]]=(state.errors[p[0]]||0)+1;save();idx++;flipped=false;if(idx===deck.length){view.innerHTML='<div class="panel"><h2>¡Ronda completada!</h2><button id="again">Otra ronda</button></div>';$('#again').onclick=cards}else renderCard()}}
+const cardRoundKey='nihongo-card-round-v1';
+function cardPool(kind,lessonId){
+  if(lessonId===null)return all(kind);
+  const l=available.find(x=>x.id===lessonId);
+  return l?pairs(l[kind]||'').filter(p=>p.length===2):[];
+}
+function readCardRound(){
+  try{
+    const r=JSON.parse(localStorage.getItem(cardRoundKey));
+    if(!r||!['kana','words'].includes(r.kind)||typeof r.reverse!=='boolean'||typeof r.flipped!=='boolean'||
+      !(r.lessonId===null||Number.isInteger(r.lessonId))||!Array.isArray(r.deck)||
+      !Number.isInteger(r.idx)||r.idx<0||r.idx>=r.deck.length)return null;
+    const pool=cardPool(r.kind,r.lessonId);
+    if(r.deck.length>pool.length)return null;
+    const remaining=new Map();
+    for(const pair of pool){
+      const k=JSON.stringify(pair);
+      if(!remaining.has(k))remaining.set(k,[]);
+      remaining.get(k).push(pair);
+    }
+    const deck=[];
+    for(const p of r.deck){
+      if(!Array.isArray(p)||p.length!==2||p.some(x=>typeof x!=='string'))return null;
+      const canonical=remaining.get(JSON.stringify(p))?.pop();
+      if(!canonical)return null;
+      deck.push(canonical);
+    }
+    return {kind:r.kind,lessonId:r.lessonId,reverse:r.reverse,flipped:r.flipped,idx:r.idx,deck};
+  }catch{return null}
+}
+let cardRound=readCardRound();
+function saveCardRound(){
+  try{
+    if(cardRound)localStorage.setItem(cardRoundKey,JSON.stringify(cardRound));
+    else localStorage.removeItem(cardRoundKey);
+  }catch{/* La ronda sigue disponible mientras esta pestaña permanezca abierta. */}
+}
+function startCards(content,direction,lessonId){
+  const deck=shuffle(cardPool(content,lessonId));
+  if(!deck.length){
+    view.innerHTML='<div class="panel"><h2>Tarjetas</h2><p>No hay tarjetas de este tipo en esta lección.</p><button id="card-back">Volver a las tarjetas</button></div>';
+    $('#card-back').onclick=()=>cards();
+    return;
+  }
+  cardRound={kind:content,reverse:direction,lessonId,deck,idx:0,flipped:false};
+  saveCardRound();
+  renderCard();
+}
+function lessonCards(lessonId){
+  selectTab('cards');
+  cards(lessonId);
+}
+function cards(lessonId=null){
+  const saved=cardRound;
+  if(!saved)return startCards(lessonId===null?kind:'kana',reverse,lessonId);
+  const lessonName=saved.lessonId===null?'':' · Día '+saved.lessonId;
+  view.innerHTML='<div class="panel"><h2>札 · Flashcards</h2><p id="card-resume-info" class="muted"></p><div class="actions"><button type="button" class="primary" id="card-resume">Continuar ronda</button><button type="button" id="card-new">Nueva ronda</button></div></div>';
+  $('#card-resume-info').textContent=(saved.kind==='kana'?'Hiragana':'Vocabulario')+lessonName+' · Tarjeta '+(saved.idx+1)+' de '+saved.deck.length;
+  $('#card-resume').onclick=()=>{
+    renderCard();
+    $('#flip').focus();
+  };
+  $('#card-new').onclick=()=>{
+    startCards(lessonId===null?saved.kind:'kana',saved.reverse,lessonId);
+    $('#flip')?.focus();
+  };
+}
+function renderCard(){
+  const r=cardRound, p=r.deck[r.idx];
+  kind=r.kind;
+  reverse=r.reverse;
+  view.innerHTML='<h2>札 · Flashcards</h2>'+controls()+'<p class="muted">'+(r.idx+1)+' / '+r.deck.length+' · Pulsa para girar</p><button class="flash" id="flip"></button><div class="actions"><button id="miss">× Repasar</button><button class="primary" id="know">✓ Lo sé</button></div>';
+  const content=$('#kind');
+  for(const opt of content.options)opt.disabled=!cardPool(opt.value,r.lessonId).length;
+  content.onchange=e=>startCards(e.target.value,r.reverse,r.lessonId);
+  $('#reverse').onclick=()=>{
+    r.reverse=!r.reverse;
+    r.flipped=false;
+    saveCardRound();
+    renderCard();
+    $('#reverse').focus();
+  };
+  const flip=$('#flip');
+  const paintFace=()=>{flip.textContent=p[(r.flipped?1:0)^(r.reverse?1:0)];};
+  paintFace();
+  flip.onclick=()=>{
+    r.flipped=!r.flipped;
+    saveCardRound();
+    paintFace();
+  };
+  for(const [id,ok] of [['miss',false],['know',true]])$('#'+id).onclick=()=>{
+    state.known[p[0]]=ok;
+    if(!ok)state.errors[p[0]]=(state.errors[p[0]]||0)+1;
+    save();
+    r.idx++;
+    r.flipped=false;
+    if(r.idx===r.deck.length){
+      cardRound=null;
+      saveCardRound();
+      view.innerHTML='<div class="panel"><h2>¡Ronda completada!</h2><button id="again">Otra ronda</button></div>';
+      $('#again').onclick=()=>startCards(r.kind,r.reverse,r.lessonId);
+      $('#again').focus();
+    }else{
+      saveCardRound();
+      renderCard();
+      $('#flip').focus();
+    }
+  };
+}
 function match(){startMatch(all(kind))}function startMatch(pool){const batch=shuffle(pool).slice(0,6),right=shuffle(batch);let selected=null,done=new Set(),attempts=0;view.innerHTML='<h2>練習 · Emparejar</h2>'+controls()+'<p>Arrastra o pulsa una tarjeta y luego su pareja.</p><div class="match"><div>'+batch.map((p,i)=>'<button data-left="'+i+'">'+p[reverse?1:0]+'</button>').join('')+'</div><div>'+right.map(p=>'<button data-right="'+batch.indexOf(p)+'">'+p[reverse?0:1]+'</button>').join('')+'</div></div><p id="feedback" role="status"></p><button id="again">Nueva ronda</button>';bindControls(match);$('#again').onclick=match;const left=i=>view.querySelector('[data-left="'+i+'"]');function select(i){if(done.has(i))return;selected=i;view.querySelectorAll('[data-left]').forEach(b=>b.classList.toggle('selected',+b.dataset.left===i))}function check(j){if(selected===null||done.has(j))return;attempts++;if(selected===j){done.add(j);left(j).disabled=true;left(j).className='done';const b=view.querySelector('[data-right="'+j+'"]');b.disabled=true;b.className='done';$('#feedback').textContent=done.size===batch.length?'¡Completado! '+attempts+' intentos.':'¡Correcto!';selected=null}else{state.errors[batch[selected][0]]=(state.errors[batch[selected][0]]||0)+1;save();$('#feedback').textContent='No coinciden. Inténtalo otra vez.'}}view.querySelectorAll('[data-left]').forEach(b=>{b.onclick=()=>select(+b.dataset.left);let start;b.onpointerdown=e=>{start=[e.clientX,e.clientY];select(+b.dataset.left);b.setPointerCapture(e.pointerId)};b.onpointerup=e=>{if(!start)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-right]');if(target)check(+target.dataset.right);start=null}});view.querySelectorAll('[data-right]').forEach(b=>b.onclick=()=>check(+b.dataset.right))}
 function exam(l){
   const qs=shuffle(available.filter(x=>x.id<=l.id).flatMap(x=>pairs(x.kana)));
