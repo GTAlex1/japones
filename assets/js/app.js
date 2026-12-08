@@ -132,9 +132,50 @@ function bindProgressBackup(){
     $('#backup-export').focus();
   };
 }
+function reviewableMistakes(){
+  return [...new Map(all('kana'))].filter(([kana])=>
+    Object.hasOwn(state.errors,kana)&&numberBetween(state.errors[kana],1,1e9))
+    .sort(([a],[b])=>state.errors[b]-state.errors[a]).slice(0,5);
+}
+function reviewMistakes(deck){
+  if(!deck.length)return;
+  let index=0,score=0;
+  function show(){
+    const [kana,correct]=deck[index];
+    view.innerHTML='<div class="panel"><h2>Repasar mis fallos</h2><p id="review-count" class="muted"></p><form id="review-form"><label id="review-kana" lang="ja" for="review-answer"></label><input id="review-answer" required autocomplete="off" placeholder="Romaji"><div class="actions"><button id="review-check" class="primary">Comprobar</button><button type="button" id="review-next" hidden>Siguiente</button></div></form><p id="review-feedback" role="status"></p><button type="button" id="review-back">Volver a Progreso</button></div>';
+    $('#review-count').textContent=(index+1)+' / '+deck.length+' · No modifica tus notas.';
+    $('#review-kana').textContent=kana;
+    const input=$('#review-answer'), next=$('#review-next');
+    input.focus({preventScroll:true});
+    $('#review-back').onclick=()=>go('stats');
+    $('#review-form').onsubmit=e=>{
+      e.preventDefault();
+      if(input.readOnly)return;
+      const answer=input.value.trim().toLowerCase();
+      if(!answer){input.focus();return;}
+      const ok=answer===correct;
+      if(ok)score++;
+      $('#review-feedback').textContent=ok?'¡Correcto! '+kana+' se lee '+correct+'.':kana+' se lee '+correct+'.';
+      input.readOnly=true;
+      $('#review-check').hidden=true;
+      next.textContent=index+1===deck.length?'Ver resultado':'Siguiente';
+      next.hidden=false;
+      next.focus();
+    };
+    next.onclick=()=>{
+      if(++index<deck.length)return show();
+      view.innerHTML='<div class="panel"><h2 tabindex="-1" id="review-done">¡Repaso completado!</h2><p id="review-score"></p><div class="actions"><button type="button" id="review-again">Repetir este repaso</button><button type="button" id="review-back">Volver a Progreso</button></div></div>';
+      $('#review-score').textContent=score+' de '+deck.length+' correctas. Tus notas y tu historial siguen igual.';
+      $('#review-again').onclick=()=>reviewMistakes(deck);
+      $('#review-back').onclick=()=>go('stats');
+      $('#review-done').focus();
+    };
+  }
+  show();
+}
 function stats(){
   const n=all('kana').length;
-  view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Copia de progreso</h3><p>Guarda tus exámenes, errores y tarjetas en un archivo para llevarlo a otro dispositivo. Funciona sin cuenta ni conexión.</p><div class="actions"><button id="backup-export" type="button">Exportar progreso</button><label class="backup-picker"><span>Importar copia</span><input id="backup-file" type="file" accept=".json,application/json"></label></div><p id="backup-message" class="muted"></p><div id="backup-preview" hidden><p id="backup-summary"></p><p><strong>La copia reemplazará el progreso de este dispositivo.</strong> Exporta el actual antes si quieres conservarlo.</p><div class="actions"><button id="backup-cancel" type="button">Cancelar</button><button id="backup-confirm" type="button">Reemplazar progreso</button></div></div></div><div class="panel"><h3>Exámenes en este dispositivo</h3><div id="progress-results"></div></div><div class="panel"><h3>Para reforzar</h3><div id="progress-errors"></div></div>';
+  view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Copia de progreso</h3><p>Guarda tus exámenes, errores y tarjetas en un archivo para llevarlo a otro dispositivo. Funciona sin cuenta ni conexión.</p><div class="actions"><button id="backup-export" type="button">Exportar progreso</button><label class="backup-picker"><span>Importar copia</span><input id="backup-file" type="file" accept=".json,application/json"></label></div><p id="backup-message" class="muted"></p><div id="backup-preview" hidden><p id="backup-summary"></p><p><strong>La copia reemplazará el progreso de este dispositivo.</strong> Exporta el actual antes si quieres conservarlo.</p><div class="actions"><button id="backup-cancel" type="button">Cancelar</button><button id="backup-confirm" type="button">Reemplazar progreso</button></div></div></div><div class="panel"><h3>Exámenes en este dispositivo</h3><div id="progress-results"></div></div><div class="panel"><h3>Para reforzar</h3><div id="progress-errors"></div><div class="actions"><button id="review-mistakes" class="primary" type="button" hidden>Repasar mis fallos</button></div><p id="review-empty" class="muted" hidden>Todavía no hay caracteres con fallos para repasar.</p></div>';
   function line(target,text){
     const row=document.createElement('p');
     row.textContent=text;
@@ -142,6 +183,10 @@ function stats(){
   }
   for(const r of state.results)line($('#progress-results'),'Día '+r.day+' · '+r.score+'/'+r.total);
   for(const [label,count] of Object.entries(state.errors).sort((a,b)=>b[1]-a[1]))line($('#progress-errors'),label+' · '+count+' errores');
+  const review=reviewableMistakes();
+  $('#review-mistakes').hidden=!review.length;
+  $('#review-empty').hidden=!!review.length;
+  $('#review-mistakes').onclick=()=>reviewMistakes(review);
   bindProgressBackup();
 }
 
