@@ -168,9 +168,88 @@ function validateBackup(data){
     throw new Error('La copia contiene datos de progreso no válidos.');
   return data;
 }
+const BACKUP_UNDO_KEY='nihongo-import-undo-v1';
+function readImportUndo(){
+  const raw=localStorage.getItem(BACKUP_UNDO_KEY);
+  if(raw===null)return null;
+  try{
+    const undo=JSON.parse(raw);
+    if(!fields(undo,['before','after'])||!(undo.before===null||typeof undo.before==='string')||
+      typeof undo.after!=='string'||undo.before===undo.after)return null;
+    return undo;
+  }catch{return null}
+}
+function restoreProgress(raw){
+  const progress=raw===null?{}:JSON.parse(raw);
+  if(!objectRecord(progress))throw new Error('No se pudo leer el progreso anterior.');
+  return validateBackup({known:progress.known??{},errors:progress.errors??{},
+    results:progress.results??[],completed:progress.completed??[]});
+}
+function importWithUndo(before,progress){
+  const after=JSON.stringify(progress);
+  if(localStorage.getItem(key)!==before)throw new Error('El progreso cambió en otra pestaña. Vuelve a elegir la copia para revisarla.');
+  if(before===after)return false;
+  restoreProgress(before);
+  const oldUndo=localStorage.getItem(BACKUP_UNDO_KEY);
+  // Stage the snapshot before replacing progress. It is usable only if the
+  // complete imported value is present, including after a page reload.
+  const snapshot=JSON.stringify({before,after});
+  try{localStorage.setItem(BACKUP_UNDO_KEY,snapshot)}
+  catch{throw new Error('No hay espacio o permiso para guardar la copia anterior. Tu progreso sigue intacto.')}
+  function rollBackSnapshot(){
+    try{
+      if(localStorage.getItem(BACKUP_UNDO_KEY)!==snapshot)return;
+      if(oldUndo===null)localStorage.removeItem(BACKUP_UNDO_KEY);
+      else localStorage.setItem(BACKUP_UNDO_KEY,oldUndo);
+    }catch{/* La importación no modificó el progreso. */}
+  }
+  if(localStorage.getItem(key)!==before||localStorage.getItem(BACKUP_UNDO_KEY)!==snapshot){
+    rollBackSnapshot();
+    throw new Error('El progreso cambió en otra pestaña. Vuelve a elegir la copia para revisarla.');
+  }
+  try{localStorage.setItem(key,after)}
+  catch{
+    rollBackSnapshot();
+    throw new Error('No se pudo guardar la importación. Tu progreso sigue intacto.');
+  }
+  return true;
+}
 function bindProgressBackup(){
   const input=$('#backup-file'), message=$('#backup-message'), preview=$('#backup-preview');
   const summary=$('#backup-summary'), confirm=$('#backup-confirm'), cancel=$('#backup-cancel');
+  const undo=$('#backup-undo');
+  let recovery=null;
+  try{
+    const saved=readImportUndo();
+    if(saved&&saved.after===localStorage.getItem(key))recovery=saved;
+  }catch{/* No hay una copia anterior disponible. */}
+  undo.hidden=!recovery;
+  undo.onclick=()=>{
+    if(!recovery)return;
+    try{
+      const latest=readImportUndo();
+      if(!latest||latest.before!==recovery.before||latest.after!==recovery.after||
+        localStorage.getItem(key)!==recovery.after){
+        reset();
+        recovery=null;
+        undo.hidden=true;
+        message.textContent='No se deshizo la importación: el progreso cambió después y se ha conservado.';
+        input.focus();
+        return;
+      }
+      const previous=restoreProgress(recovery.before);
+      if(recovery.before===null)localStorage.removeItem(key);
+      else localStorage.setItem(key,recovery.before);
+      state=previous;
+      try{localStorage.removeItem(BACKUP_UNDO_KEY)}catch{/* El progreso ya se restauró. */}
+    }catch{
+      message.textContent='No se pudo restaurar la copia anterior. Tu progreso no ha cambiado.';
+      return;
+    }
+    stats();
+    $('#backup-message').textContent='Importación deshecha. Has recuperado el progreso anterior.';
+    $('#backup-file').focus();
+  };
   let selection=0, pending=null;
   function reset(){
     selection++;
@@ -225,9 +304,9 @@ function bindProgressBackup(){
   };
   confirm.onclick=()=>{
     if(!pending)return;
+    let imported;
     try{
-      if(localStorage.getItem(key)!==pending.before)throw new Error('El progreso cambió en otra pestaña. Vuelve a elegir la copia para revisarla.');
-      localStorage.setItem(key,JSON.stringify(pending.progress));
+      imported=importWithUndo(pending.before,pending.progress);
       state=pending.progress;
     }catch(error){
       reset();
@@ -236,8 +315,10 @@ function bindProgressBackup(){
       return;
     }
     stats();
-    $('#backup-message').textContent='Copia importada. Tu progreso ya aparece en este dispositivo.';
-    $('#backup-export').focus();
+    $('#backup-message').textContent=imported?
+      'Copia importada. Puedes deshacerla mientras no cambie tu progreso.':
+      'Esta copia coincide con el progreso de este dispositivo.';
+    $(imported?'#backup-undo':'#backup-file').focus();
   };
 }
 function reviewableMistakes(){
@@ -283,7 +364,7 @@ function reviewMistakes(deck){
 }
 function stats(){
   const n=all('kana').length;
-  view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Copia de progreso</h3><p>Guarda tus exámenes, errores y tarjetas en un archivo para llevarlo a otro dispositivo. Funciona sin cuenta ni conexión.</p><div class="actions"><button id="backup-export" type="button">Exportar progreso</button><label class="backup-picker"><span>Importar copia</span><input id="backup-file" type="file" accept=".json,application/json"></label></div><p id="backup-message" class="muted"></p><div id="backup-preview" hidden><p id="backup-summary"></p><p><strong>La copia reemplazará el progreso de este dispositivo.</strong> Exporta el actual antes si quieres conservarlo.</p><div class="actions"><button id="backup-cancel" type="button">Cancelar</button><button id="backup-confirm" type="button">Reemplazar progreso</button></div></div></div><div class="panel"><h3>Exámenes en este dispositivo</h3><div id="progress-results"></div></div><div class="panel"><h3>Para reforzar</h3><div id="progress-errors"></div><div class="actions"><button id="review-mistakes" class="primary" type="button" hidden>Repasar mis fallos</button></div><p id="review-empty" class="muted" hidden>Todavía no hay caracteres con fallos para repasar.</p></div>';
+  view.innerHTML='<h2>記録 · Progreso</h2><div class="panel"><h3>'+n+'/46 hiragana publicados</h3><div class="bar"><i style="width:'+Math.min(100,n/46*100)+'%"></i></div><p>'+Object.values(state.known).filter(Boolean).length+' tarjetas marcadas como conocidas</p></div><div class="panel"><h3>Copia de progreso</h3><p>Guarda tus exámenes, errores y tarjetas en un archivo para llevarlo a otro dispositivo. Funciona sin cuenta ni conexión.</p><div class="actions"><button id="backup-export" type="button">Exportar progreso</button><label class="backup-picker"><span>Importar copia</span><input id="backup-file" type="file" accept=".json,application/json"></label><button id="backup-undo" type="button" hidden>Deshacer importación</button></div><p id="backup-message" class="muted" role="status"></p><div id="backup-preview" hidden><p id="backup-summary"></p><p><strong>La copia reemplazará el progreso de este dispositivo.</strong> Guardaremos una copia local del progreso anterior para que puedas deshacerlo si aún no has hecho cambios.</p><div class="actions"><button id="backup-cancel" type="button">Cancelar</button><button id="backup-confirm" type="button">Reemplazar progreso</button></div></div></div><div class="panel"><h3>Exámenes en este dispositivo</h3><div id="progress-results"></div></div><div class="panel"><h3>Para reforzar</h3><div id="progress-errors"></div><div class="actions"><button id="review-mistakes" class="primary" type="button" hidden>Repasar mis fallos</button></div><p id="review-empty" class="muted" hidden>Todavía no hay caracteres con fallos para repasar.</p></div>';
   function line(target,text){
     const row=document.createElement('p');
     row.textContent=text;
